@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -28,13 +29,12 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
     // Tiramisu goes first so it can't put SukiSU back.
     private static final String[] PKGS = {
             "tir.am.isu", "com.sukisu.nova", "com.sukisu.ultra", "com.resukisu.resukisu"};
-    private static final String[] NAMES = {
-            "Tiramisu", "SukiSU Nova", "SukiSU Ultra", "ReSukiSU"};
     private static final String[] SU = {
             "su", "/system/bin/su", "/system/xbin/su", "/data/adb/ksu/bin/su", "/debug_ramdisk/su"};
     private static final int REQ_DELETE = 7;
@@ -89,6 +89,16 @@ public class MainActivity extends Activity {
                             + ".\n\nThis removes Tiramisu, SukiSU and their leftover files. Your games and saves are not touched.",
                     "Unroot", new View.OnClickListener() {
                         @Override public void onClick(View v) { confirmRoot(); }
+                    }, "Check again", recheck);
+        } else if (!found.isEmpty() && !has("tir.am.isu")) {
+            show("Root is off. Remove what's left",
+                    "Found: " + names(found) + ".\n\nNo root needed. Confirm the uninstall, then restart the headset.",
+                    "Remove", new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            queue.clear();
+                            queue.addAll(found);
+                            nextDelete();
+                        }
                     }, "Check again", recheck);
         } else if (!found.isEmpty()) {
             final boolean suki = has("com.sukisu.nova");
@@ -145,6 +155,9 @@ public class MainActivity extends Activity {
                 try {
                     shell = new ProcessBuilder(suPath).redirectErrorStream(true).start();
                     OutputStream in = shell.getOutputStream();
+                    StringBuilder extra = new StringBuilder("EXTRA='");
+                    for (String p : installed()) if (p.matches("[A-Za-z0-9_.]+")) extra.append(p).append(' ');
+                    in.write(extra.append("'\n").toString().getBytes("UTF-8"));
                     in.write(asset("cleanup.sh"));
                     in.write('\n');
                     in.flush();
@@ -271,16 +284,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Known packages plus anything whose app name or package says Tiramisu or SukiSU. Tiramisu first. */
     private List<String> installed() {
         ArrayList<String> l = new ArrayList<>();
         for (String p : PKGS) if (has(p)) l.add(p);
+        PackageManager pm = getPackageManager();
+        for (ApplicationInfo a : pm.getInstalledApplications(0)) {
+            if (l.contains(a.packageName) || a.packageName.equals(getPackageName())
+                    || (a.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+            String t = (a.packageName + " " + pm.getApplicationLabel(a)).toLowerCase(Locale.ROOT).replace(" ", "");
+            if (t.contains("tiramisu")) l.add(0, a.packageName);
+            else if (t.contains("sukisu")) l.add(a.packageName);
+        }
         return l;
     }
 
     private String names(List<String> pkgs) {
+        PackageManager pm = getPackageManager();
         StringBuilder s = new StringBuilder();
-        for (int i = 0; i < PKGS.length; i++) {
-            if (pkgs.contains(PKGS[i])) s.append(s.length() > 0 ? ", " : "").append(NAMES[i]);
+        for (String p : pkgs) {
+            String n = p;
+            try { n = pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString(); }
+            catch (PackageManager.NameNotFoundException ignored) { }
+            s.append(s.length() > 0 ? ", " : "").append(n);
         }
         return s.toString();
     }

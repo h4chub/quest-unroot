@@ -14,9 +14,11 @@ pkill -f "$T/mochi" >/dev/null 2>&1
 pkill -f "$T/frida-server" >/dev/null 2>&1
 
 has() { pm list packages "$1" 2>/dev/null | grep -qx "package:$1"; }
-for p in tir.am.isu com.sukisu.nova com.sukisu.ultra com.resukisu.resukisu; do
+# EXTRA holds matches the app found by name. Sync each time so a crash can't undo it.
+for p in tir.am.isu com.sukisu.nova com.sukisu.ultra com.resukisu.resukisu $EXTRA; do
   if has "$p"; then
     pm uninstall "$p" >/dev/null 2>&1
+    sync
     if has "$p"; then echo "FAIL|Could not remove $p"; else echo "OK|Removed $p"; fi
   fi
 done

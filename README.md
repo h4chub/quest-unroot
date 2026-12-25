@@ -21,6 +21,6 @@ It also deletes all root modules, and Tiramisu and SukiSU installers in Download
 
 ## Status
 
-The cleanup script is tested against a simulated file system (`test/run.sh`). Version 1.0.0 has not been tested on a real headset.
+The cleanup script is tested against a simulated file system (`test/run.sh`). On its first real headset, 1.0.0 removed Tiramisu but left SukiSU Nova, and the headset restarted during the process. 1.0.1 also finds SukiSU by app name and removes it without root. 1.0.1 has not been tested on a real headset.
 
 Leftover file list based on [DeRootify](https://github.com/RandomShitTest/DeRootify).
